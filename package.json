@@ -1,0 +1,63 @@
+{
+  "name": "ecom-store-config",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Store-config module: tenants, storefronts, markets, feature flags, provider settings and brand themes",
+  "type": "module",
+  "packageManager": "pnpm@10.28.0",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "start": "node --import tsx src/main.ts",
+    "dev": "node --import tsx --watch src/main.ts",
+    "seed": "node --import tsx src/seed.ts",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint . && prettier --check .",
+    "format": "prettier --write .",
+    "check-layers": "depcruise --config .dependency-cruiser.cjs src",
+    "test": "vitest run --project unit --project integration",
+    "test:unit": "vitest run --project unit",
+    "test:integration": "vitest run --project integration",
+    "contracts:sync": "node scripts/sync-contracts.mjs",
+    "check": "pnpm typecheck && pnpm lint && pnpm check-layers && pnpm test",
+    "build": "tsc -p tsconfig.build.json",
+    "start:prod": "node dist/main.js"
+  },
+  "dependencies": {
+    "@ecom/sdk-auth": "github:bhaskarmca83/ecom-sdk#v0.1.0&path:/packages/auth",
+    "@ecom/sdk-core": "github:bhaskarmca83/ecom-sdk#v0.1.0&path:/packages/core",
+    "@ecom/sdk-ext": "github:bhaskarmca83/ecom-sdk#v0.1.0&path:/packages/ext",
+    "@ecom/sdk-outbox": "github:bhaskarmca83/ecom-sdk#v0.1.0&path:/packages/outbox",
+    "@ecom/sdk-telemetry": "github:bhaskarmca83/ecom-sdk#v0.1.0&path:/packages/telemetry",
+    "@nestjs/common": "^12.6.3",
+    "@nestjs/core": "^12.6.3",
+    "@nestjs/platform-express": "^12.6.3",
+    "express": "^5.1.0",
+    "jose": "^6.0.0",
+    "kafkajs": "^2.2.4",
+    "pg": "^8.16.0",
+    "prom-client": "^15.1.3",
+    "reflect-metadata": "^0.2.2",
+    "rxjs": "^7.8.2",
+    "zod": "^4.0.0"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.0.0",
+    "@testcontainers/postgresql": "^11.0.0",
+    "@types/express": "^5.0.0",
+    "@types/node": "^22.0.0",
+    "@types/pg": "^8.15.0",
+    "ajv": "8.17.1",
+    "ajv-formats": "3.0.1",
+    "dependency-cruiser": "^17.0.0",
+    "eslint": "^9.0.0",
+    "prettier": "^3.5.0",
+    "testcontainers": "^11.0.0",
+    "tsx": "^4.20.0",
+    "typescript": "^5.9.0",
+    "typescript-eslint": "^8.40.0",
+    "vitest": "^3.2.0",
+    "yaml": "2.6.1"
+  }
+}

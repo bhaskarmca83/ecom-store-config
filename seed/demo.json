@@ -1,0 +1,100 @@
+{
+  "tenant": "default",
+  "storefronts": [
+    {
+      "key": "default-store",
+      "name": "Alder Outfitters",
+      "brandKey": "default",
+      "defaultCountry": "US",
+      "defaultLocale": "en-US",
+      "localeFallbacks": {
+        "es-MX": ["es", "en"],
+        "es-US": ["es", "en"]
+      },
+      "countries": [
+        {
+          "country": "US",
+          "currency": "USD",
+          "locales": ["en-US", "es-US"],
+          "taxMode": "exclusive",
+          "distanceUnit": "mi"
+        },
+        {
+          "country": "MX",
+          "currency": "MXN",
+          "locales": ["es-MX", "en-MX"],
+          "taxMode": "inclusive",
+          "distanceUnit": "km"
+        }
+      ],
+      "priceChain": ["store", "storefront", "country"],
+      "featureFlags": {
+        "storeLocator": true,
+        "buyNow": true,
+        "wishlist": false
+      },
+      "domains": ["localhost"],
+      "storePriceForDelivery": false,
+      "providers": {
+        "tax": "http",
+        "shipping": "http",
+        "stock": "http",
+        "payment": "stub"
+      }
+    }
+  ],
+  "themes": [
+    {
+      "brandKey": "default",
+      "tokens": {
+        "color": {
+          "$type": "color",
+          "brand": {
+            "primary": {
+              "$value": "#1f5f4a"
+            },
+            "accent": {
+              "$value": "#c8641e"
+            }
+          },
+          "action": {
+            "$value": "{color.brand.primary}"
+          }
+        },
+        "font": {
+          "family": {
+            "base": {
+              "$type": "fontFamily",
+              "$value": "Inter, system-ui, sans-serif"
+            }
+          }
+        }
+      },
+      "assets": {
+        "logo": "brand/default/logo.svg"
+      },
+      "content": {
+        "tagline": {
+          "en": "Gear for the long way round.",
+          "es": "Equipo para el camino largo."
+        },
+        "menu.main": [
+          {
+            "label": {
+              "en": "Shop",
+              "es": "Tienda"
+            },
+            "href": "/products"
+          },
+          {
+            "label": {
+              "en": "Stores",
+              "es": "Tiendas"
+            },
+            "href": "/stores"
+          }
+        ]
+      }
+    }
+  ]
+}

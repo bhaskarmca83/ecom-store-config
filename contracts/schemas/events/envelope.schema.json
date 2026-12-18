@@ -1,0 +1,79 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contracts.ecom.local/schemas/events/envelope.schema.json",
+  "title": "CloudEvents 1.0 envelope (structured JSON)",
+  "type": "object",
+  "required": [
+    "specversion",
+    "id",
+    "source",
+    "type",
+    "time",
+    "tenantid",
+    "data"
+  ],
+  "properties": {
+    "specversion": {
+      "const": "1.0"
+    },
+    "id": {
+      "type": "string",
+      "format": "uuid",
+      "description": "Event id; consumers de-duplicate on it (processed_event)"
+    },
+    "source": {
+      "type": "string",
+      "description": "Producing module, for example ecom/pricing"
+    },
+    "type": {
+      "type": "string",
+      "pattern": "^ecom\\.[a-z-]+\\.[a-z-]+\\.v[0-9]+$"
+    },
+    "subject": {
+      "type": "string"
+    },
+    "time": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "datacontenttype": {
+      "const": "application/json"
+    },
+    "tenantid": {
+      "type": "string",
+      "format": "uuid",
+      "description": "Tenant of the aggregate (FR-PLT-01); always set"
+    },
+    "storekey": {
+      "type": "string"
+    },
+    "traceparent": {
+      "type": "string"
+    },
+    "journeyid": {
+      "type": "string"
+    },
+    "data": {
+      "type": "object"
+    },
+    "dataschema": {
+      "type": "string",
+      "format": "uri"
+    }
+  },
+  "description": "Every Kafka message value. AsyncAPI messages narrow type and data per event. Unknown attributes are allowed (CloudEvents extensions).",
+  "examples": [
+    {
+      "specversion": "1.0",
+      "id": "0192a7c0-0000-7000-8000-0000000000e1",
+      "source": "ecom/pricing",
+      "type": "ecom.pricing.price-changed.v1",
+      "subject": "0192a7c0-0000-7000-8000-000000000001",
+      "time": "2026-12-02T00:00:01Z",
+      "datacontenttype": "application/json",
+      "tenantid": "0192a7c0-0000-7000-8000-0000000000f1",
+      "traceparent": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01",
+      "data": {}
+    }
+  ]
+}

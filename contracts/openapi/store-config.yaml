@@ -1,0 +1,290 @@
+openapi: 3.1.0
+info:
+  title: Store config API
+  version: 0.1.0
+  description: |
+    Storefronts (countries, currencies, locales, tax mode, price chain, feature flags) and brand themes (W3C design tokens,
+    assets, copy and menus). Read endpoints are cached and used by storefronts at render time and by modules at start-up;
+    every change publishes StoreConfigChanged or BrandThemePublished (asyncapi/store-config.yaml).
+
+    White-label (D-13): a storefront deployment picks its brand by build-time configuration; these endpoints serve the
+    published theme of that brand. Drafts are previewed through a signed, short-lived preview URL (FR-STF-07).
+servers:
+  - url: https://api.example.test
+tags:
+  - name: storefronts
+  - name: themes
+paths:
+  /api/v1/store-config/storefronts:
+    get:
+      operationId: listStorefronts
+      tags: [storefronts]
+      summary: List the tenant's storefronts
+      security: []
+      responses:
+        "200":
+          description: All storefronts of the tenant
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: "#/components/schemas/Storefront" }
+        default: { $ref: "#/components/responses/Problem" }
+  /api/v1/store-config/storefronts/{storeKey}:
+    get:
+      operationId: getStorefront
+      tags: [storefronts]
+      summary: Read one storefront's configuration
+      security: []
+      parameters:
+        - $ref: "#/components/parameters/StoreKeyPath"
+      responses:
+        "200":
+          description: The storefront
+          headers:
+            ETag: { schema: { type: string } }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Storefront" }
+        default: { $ref: "#/components/responses/Problem" }
+    put:
+      operationId: upsertStorefront
+      tags: [storefronts]
+      summary: Create or replace a storefront (admin); publishes StoreConfigChanged with the changed sections
+      security: [{ bearer: ["store-config:write"] }]
+      parameters:
+        - $ref: "#/components/parameters/StoreKeyPath"
+        - $ref: "#/components/parameters/IfMatch"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/Storefront" }
+      responses:
+        "200":
+          description: Stored storefront
+          headers:
+            ETag: { schema: { type: string } }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Storefront" }
+        "412": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+  /api/v1/store-config/themes/{brandKey}:
+    get:
+      operationId: getPublishedTheme
+      tags: [themes]
+      summary: Read the published theme of a brand (tokens, assets, copy and menus for the request locale)
+      security: []
+      parameters:
+        - $ref: "#/components/parameters/BrandKey"
+        - $ref: "#/components/parameters/AcceptLanguage"
+        - name: version
+          in: query
+          description: A specific published version, for rollback; default the latest
+          schema: { type: integer, minimum: 1 }
+      responses:
+        "200":
+          description: The published theme
+          headers:
+            ETag: { schema: { type: string } }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/BrandTheme" }
+        default: { $ref: "#/components/responses/Problem" }
+  /api/v1/store-config/theme-drafts/{brandKey}:
+    get:
+      operationId: getDraftTheme
+      tags: [themes]
+      summary: Read a brand's draft theme with all locales (admin)
+      security: [{ bearer: ["store-config:read"] }]
+      parameters:
+        - $ref: "#/components/parameters/BrandKey"
+      responses:
+        "200":
+          description: The draft theme
+          headers:
+            ETag: { schema: { type: string } }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/BrandTheme" }
+        default: { $ref: "#/components/responses/Problem" }
+    put:
+      operationId: saveDraftTheme
+      tags: [themes]
+      summary: Create or replace a brand's draft theme (admin); tokens are validated against the W3C design token format
+      security: [{ bearer: ["store-config:write"] }]
+      parameters:
+        - $ref: "#/components/parameters/BrandKey"
+        - $ref: "#/components/parameters/IfMatch"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/BrandTheme" }
+      responses:
+        "200":
+          description: Stored draft, with a preview URL
+          headers:
+            ETag: { schema: { type: string } }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/BrandTheme" }
+        "412": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+  /api/v1/store-config/theme-drafts/{brandKey}/publish:
+    post:
+      operationId: publishTheme
+      tags: [themes]
+      summary: Publish the draft as a new version (admin); publishes BrandThemePublished. Earlier versions stay readable for rollback.
+      security: [{ bearer: ["store-config:write"] }]
+      parameters:
+        - $ref: "#/components/parameters/BrandKey"
+        - $ref: "#/components/parameters/IfMatch"
+      responses:
+        "200":
+          description: The newly published theme
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/BrandTheme" }
+        "412": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+components:
+  securitySchemes:
+    bearer:
+      type: oauth2
+      description: Keycloak access token (JWT), verified at the gateway and again in the module
+      flows:
+        authorizationCode:
+          authorizationUrl: https://auth.example.test/realms/ecom/protocol/openid-connect/auth
+          tokenUrl: https://auth.example.test/realms/ecom/protocol/openid-connect/token
+          scopes:
+            "store-config:read": Read drafts and admin-only configuration
+            "store-config:write": Change storefronts and brand themes
+  parameters:
+    StoreKeyPath:
+      name: storeKey
+      in: path
+      required: true
+      schema: { type: string, pattern: "^[a-z0-9][a-z0-9-]{1,62}$" }
+    BrandKey:
+      name: brandKey
+      in: path
+      required: true
+      schema: { type: string, pattern: "^[a-z0-9][a-z0-9-]{1,62}$" }
+    AcceptLanguage:
+      name: Accept-Language
+      in: header
+      schema: { type: string }
+    IfMatch:
+      name: If-Match
+      in: header
+      description: ETag of the version being changed; a stale value returns 412
+      schema: { type: string }
+  responses:
+    Problem:
+      description: Problem details (RFC 9457)
+      content:
+        application/problem+json:
+          schema: { $ref: "../schemas/common/problem.schema.json" }
+  schemas:
+    Storefront:
+      type: object
+      required: [key, name, brandKey, defaultCountry, defaultLocale, countries, priceChain]
+      properties:
+        key: { type: string, readOnly: true, description: Storefront key, sent by clients as X-Store-Key }
+        name: { type: string }
+        brandKey: { type: string }
+        domains:
+          type: array
+          items: { type: string }
+        defaultCountry: { type: string, pattern: "^[A-Z]{2}$" }
+        defaultLocale: { type: string, pattern: "^[a-z]{2}(-[A-Z]{2})?$" }
+        localeFallbacks:
+          type: object
+          description: Fallback chain per locale, for example es-MX -> [es, en] (FR-CAT-04)
+          additionalProperties:
+            type: array
+            items: { type: string }
+        countries:
+          type: array
+          minItems: 1
+          items: { $ref: "#/components/schemas/StorefrontCountry" }
+        priceChain:
+          type: array
+          minItems: 1
+          description: Price scope types in resolution order, for example [store, zone, storefront, country] (D-19)
+          items: { type: string, pattern: "^[a-z][a-z0-9-]*$" }
+        storePriceForDelivery:
+          type: boolean
+          default: false
+          description: When false, delivery orders use the online price even if the shopper has a My store (D-19, Proposed)
+        featureFlags:
+          type: object
+          additionalProperties: { type: boolean }
+        providers:
+          $ref: "#/components/schemas/StorefrontProviders"
+        version: { type: integer, readOnly: true }
+        updatedAt: { type: string, format: date-time, readOnly: true }
+    StorefrontProviders:
+      type: object
+      description: |
+        Which provider each optional capability uses on this storefront (extensibility rule: every capability is
+        optional and swappable). Each value is `none` (capability off: downstream gets explicit zero or empty values),
+        `http` (the platform module over its API, the default when the key is absent), or the name of a plugin that
+        registered a provider. Modules read this at start-up and on StoreConfigChanged with section `providers`;
+        their own environment settings stay as the fallback when a key is absent.
+      additionalProperties: false
+      properties:
+        tax: { $ref: "#/components/schemas/ProviderName" }
+        shipping: { $ref: "#/components/schemas/ProviderName" }
+        stock: { $ref: "#/components/schemas/ProviderName" }
+        payment: { $ref: "#/components/schemas/ProviderName" }
+    ProviderName:
+      type: string
+      pattern: "^[a-z][a-z0-9-]*$"
+      examples: [none, http, stub]
+    StorefrontCountry:
+      type: object
+      required: [country, currency, locales, taxMode]
+      properties:
+        country: { type: string, pattern: "^[A-Z]{2}$" }
+        currency: { type: string, pattern: "^[A-Z]{3}$" }
+        locales:
+          type: array
+          minItems: 1
+          items: { type: string, pattern: "^[a-z]{2}(-[A-Z]{2})?$" }
+        taxMode: { type: string, enum: [inclusive, exclusive] }
+        assortmentKey: { type: string, description: Catalog assortment that decides what is sellable here (FR-CAT-06) }
+        distanceUnit: { type: string, enum: [mi, km], description: Unit for the store locator (FR-LOC-04) }
+    BrandTheme:
+      type: object
+      required: [brandKey, tokens]
+      properties:
+        brandKey: { type: string, readOnly: true }
+        status: { type: string, enum: [draft, published], readOnly: true }
+        version: { type: integer, readOnly: true, description: Published version number; drafts carry the version they will become }
+        tokens:
+          type: object
+          description: W3C design tokens (primitive, semantic and component layers, FR-STF-05); brand overrides of the default brand
+        assets:
+          type: object
+          description: Logo, favicon and other brand assets by role, as object storage keys or absolute URLs
+          additionalProperties: { type: string }
+        content:
+          type: object
+          description: |
+            Copy and menus by key. Published reads return the strings for the request locale; draft reads and writes
+            use a map per locale.
+          additionalProperties:
+            description: A string, a map per locale, or a menu tree
+            type: [string, object, array]
+            items: {}
+        previewUrl: { type: [string, "null"], format: uri, readOnly: true, description: Signed, short-lived draft preview URL (FR-STF-07) }
+        publishedAt: { type: [string, "null"], format: date-time, readOnly: true }
