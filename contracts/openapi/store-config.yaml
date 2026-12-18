@@ -155,6 +155,39 @@ paths:
         "412": { $ref: "#/components/responses/Problem" }
         "422": { $ref: "#/components/responses/Problem" }
         default: { $ref: "#/components/responses/Problem" }
+  /api/v1/store-config/themes/{brandKey}/rollback:
+    post:
+      operationId: rollbackTheme
+      tags: [themes]
+      summary: Roll a brand back to an earlier published version (admin); publishes BrandThemePublished
+      description: |
+        Publishes a NEW version whose tokens, assets and content are copied from the chosen earlier published version, so
+        the history only grows and the rolled-back version stays readable. The draft is replaced by the same copy, so the
+        next edit starts from what is live. 404 when the version was never published, 409 when it is already the latest.
+      security: [{ bearer: ["store-config:write"] }]
+      parameters:
+        - $ref: "#/components/parameters/BrandKey"
+        - $ref: "#/components/parameters/IfMatch"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [version]
+              additionalProperties: false
+              properties:
+                version: { type: integer, minimum: 1, description: The published version to go back to }
+      responses:
+        "200":
+          description: The newly published theme (a copy of the chosen version)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/BrandTheme" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "412": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
 components:
   securitySchemes:
     bearer:

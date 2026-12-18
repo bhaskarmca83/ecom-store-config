@@ -3,8 +3,8 @@ import { buildMessage } from '@ecom/sdk-outbox';
 import { localeChain, localise } from '../domain/localise.js';
 import { validateTokens } from '../domain/tokens.js';
 import type { Theme, ThemeBody } from '../domain/types.js';
-import { notFound, staleVersion, unprocessable } from './errors.js';
-import type { Clock, UnitOfWork } from './ports.js';
+import { notFound, staleVersion, StoreConfigError, unprocessable } from './errors.js';
+import type { Clock, Tx, UnitOfWork } from './ports.js';
 import type { ConfigValidator } from './spi.js';
 
 export const BRAND_THEME_PUBLISHED_TOPIC = 'ecom.store-config.brand-theme-published.v1';
@@ -79,28 +79,74 @@ export class ThemeService {
       if (!draft) throw notFound(`Draft theme of ${brandKey}`);
       if (expected !== undefined && expected !== draft.revision)
         throw staleVersion(`Draft theme of ${brandKey}`);
-      await this.check(brandKey, draft); // a plugin rule may have changed since the draft was saved
-      const previous = await tx.themes.latestVersion(tenantId, brandKey);
-      const version = previous + 1;
-      const at = this.clock.now();
-      const theme = await tx.themes.publish(tenantId, brandKey, draft, version, at);
-      await tx.outbox.add([
-        buildMessage({
-          source: 'ecom/store-config',
-          type: BRAND_THEME_PUBLISHED_TOPIC,
-          topic: BRAND_THEME_PUBLISHED_TOPIC,
-          aggregateId: brandKey,
-          tenantId,
-          data: {
-            brandKey,
-            version,
-            previousVersion: previous || null,
-            publishedAt: at.toISOString(),
-          },
-        }),
-      ]);
-      return theme;
+      return this.publishBody(tx, tenantId, brandKey, draft);
     });
+  }
+
+  /**
+   * Goes back to an earlier published version by publishing a NEW version that copies it (history only grows, the
+   * version stays readable). The draft is replaced by the same copy, so the next edit starts from what is live.
+   * `expected` is the draft revision the caller saw, as for publish.
+   */
+  async rollback(
+    tenantId: string,
+    brandKey: string,
+    toVersion: number,
+    expected: number | undefined,
+  ): Promise<Theme> {
+    return this.uow.run(async (tx) => {
+      const draft = await tx.themes.draft(tenantId, brandKey, true);
+      if (expected !== undefined && expected !== (draft?.revision ?? 0))
+        throw staleVersion(`Draft theme of ${brandKey}`);
+      const target = await tx.themes.published(tenantId, brandKey, toVersion);
+      if (!target || target.version !== toVersion)
+        throw notFound(`Version ${toVersion} of the theme of ${brandKey}`);
+      const latest = await tx.themes.latestVersion(tenantId, brandKey);
+      if (toVersion === latest)
+        throw new StoreConfigError(
+          'STORE_CONFIG_ALREADY_LIVE',
+          409,
+          `Version ${toVersion} of ${brandKey} is already the live version`,
+        );
+      const body: ThemeBody = {
+        tokens: target.tokens,
+        assets: target.assets,
+        content: target.content,
+      };
+      const revision = (draft?.revision ?? 0) + 1;
+      await tx.tenants.ensure(tenantId);
+      await tx.themes.saveDraft(tenantId, brandKey, body, revision);
+      return this.publishBody(tx, tenantId, brandKey, body);
+    });
+  }
+
+  private async publishBody(
+    tx: Tx,
+    tenantId: string,
+    brandKey: string,
+    draft: ThemeBody,
+  ): Promise<Theme> {
+    await this.check(brandKey, draft); // a plugin rule may have changed since the body was saved
+    const previous = await tx.themes.latestVersion(tenantId, brandKey);
+    const version = previous + 1;
+    const at = this.clock.now();
+    const theme = await tx.themes.publish(tenantId, brandKey, draft, version, at);
+    await tx.outbox.add([
+      buildMessage({
+        source: 'ecom/store-config',
+        type: BRAND_THEME_PUBLISHED_TOPIC,
+        topic: BRAND_THEME_PUBLISHED_TOPIC,
+        aggregateId: brandKey,
+        tenantId,
+        data: {
+          brandKey,
+          version,
+          previousVersion: previous || null,
+          publishedAt: at.toISOString(),
+        },
+      }),
+    ]);
+    return theme;
   }
 
   private async check(brandKey: string, body: ThemeBody) {
