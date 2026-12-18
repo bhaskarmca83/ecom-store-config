@@ -17,6 +17,7 @@ import { z } from 'zod';
 import { storefrontInput, themeInput, keyParam } from '../app/input.js';
 import { DEPS, RequireScope, expectedVersion, parse, tenantOf, type ApiDeps } from './http.js';
 
+const rollbackBody = z.object({ version: z.number().int().min(1) }).strict();
 const versionQuery = z.object({ version: z.coerce.number().int().min(1).optional() });
 
 /** Config is read on every page render, so reads are cacheable: ETag plus a short max-age, 304 when unchanged. */
@@ -131,6 +132,20 @@ export class StoreConfigController {
     return this.d.themes.publish(
       tenantOf(req, this.d),
       parse(keyParam, brand),
+      expectedVersion(req),
+    );
+  }
+
+  /** Back to an earlier published version: publishes a new version copied from it (history only grows). */
+  @Post('themes/:brandKey/rollback')
+  @HttpCode(200)
+  @RequireScope('store-config:write')
+  async rollback(@Req() req: Request, @Param('brandKey') brand: string, @Body() body: unknown) {
+    const b = parse(rollbackBody, body);
+    return this.d.themes.rollback(
+      tenantOf(req, this.d),
+      parse(keyParam, brand),
+      b.version,
       expectedVersion(req),
     );
   }

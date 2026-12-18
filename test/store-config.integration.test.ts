@@ -227,6 +227,42 @@ describe('brand themes', () => {
   });
 });
 
+describe('theme rollback', () => {
+  const rb = (version: unknown, headers: Record<string, string> = {}) =>
+    s.send('POST', `${TH}/default/rollback`, { version }, headers);
+
+  it('publishes a new version copied from an earlier one, keeps history, and replaces the draft', async () => {
+    const before = (await s.get(`${TH}/default`)).body; // latest (v2, logo-v2)
+    expect(before.version).toBe(2);
+    const r = await rb(1);
+    expect(r.status, JSON.stringify(r.body)).toBe(200);
+    expect(r.body).toMatchObject({ status: 'published', version: 3 });
+    expect(validateSchema('BrandTheme', r.body)).toEqual([]);
+    expect(r.body.assets.logo).toBe('brand/default/logo.svg');
+    const live = (await s.get(`${TH}/default`)).body;
+    expect(live.version).toBe(3);
+    expect(live.assets.logo).toBe('brand/default/logo.svg');
+    expect((await s.get(`${TH}/default?version=2`)).body.assets.logo).toContain('logo-v2'); // history kept
+    const draft = (await s.get(`${DR}/default`)).body;
+    expect(draft.assets.logo).toBe('brand/default/logo.svg'); // next edit starts from what is live
+    expect(draft.content.tagline).toEqual({ en: 'Gear', es: 'Equipo' }); // all locales survive
+    const events = (await outboxEvents(s.databaseUrl)).filter((e) =>
+      e.type.includes('brand-theme'),
+    );
+    expect(events.at(-1)!.data).toMatchObject({ version: 3, previousVersion: 2 });
+    expect(validateEventData('brand-theme-published.v1.schema.json', events.at(-1)!.data)).toEqual(
+      [],
+    );
+  });
+
+  it('refuses the live version (409), an unknown version (404), a bad body (400) and a stale draft tag (412)', async () => {
+    expect((await rb(3)).status).toBe(409);
+    expect((await rb(9)).status).toBe(404);
+    expect((await rb('x')).status).toBe(400);
+    expect((await rb(1, { 'if-match': '"99"' })).status).toBe(412);
+  });
+});
+
 describe('contract coverage', () => {
   it('serves every operation of the contract', async () => {
     const ops = contractOperations();
@@ -236,6 +272,7 @@ describe('contract coverage', () => {
       'getStorefront',
       'listStorefronts',
       'publishTheme',
+      'rollbackTheme',
       'saveDraftTheme',
       'upsertStorefront',
     ]);
