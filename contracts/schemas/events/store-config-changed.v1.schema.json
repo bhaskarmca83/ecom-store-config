@@ -1,0 +1,20 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contracts.ecom.local/schemas/events/store-config-changed.v1.schema.json",
+  "title": "StoreConfigChanged v1 (topic ecom.store-config.store-config-changed.v1)",
+  "description": "A storefront was created or changed. Consumers refresh their read model of the storefront (price chain, tax mode, currencies, locales) by reading it from store-config.",
+  "type": "object",
+  "required": ["storeKey", "changeType", "sections", "version"],
+  "additionalProperties": false,
+  "properties": {
+    "storeKey": { "type": "string" },
+    "changeType": { "enum": ["created", "updated", "deleted"] },
+    "sections": {
+      "type": "array",
+      "description": "Which parts changed, so consumers can ignore the rest",
+      "items": { "enum": ["general", "countries", "locales", "price-chain", "feature-flags", "providers", "domains", "brand"] }
+    },
+    "version": { "type": "integer", "minimum": 1 }
+  },
+  "examples": [{ "storeKey": "brand-a", "changeType": "updated", "sections": ["price-chain"], "version": 7 }]
+}

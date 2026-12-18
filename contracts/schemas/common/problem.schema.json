@@ -1,0 +1,24 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contracts.ecom.local/schemas/common/problem.schema.json",
+  "title": "Problem details (RFC 9457)",
+  "type": "object",
+  "required": ["type", "title", "status", "code"],
+  "properties": {
+    "type": { "type": "string" },
+    "title": { "type": "string" },
+    "status": { "type": "integer" },
+    "code": { "type": "string", "pattern": "^[A-Z][A-Z0-9_]+$" },
+    "detail": { "type": "string" },
+    "traceId": { "type": "string" },
+    "errors": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["field", "code"],
+        "properties": { "field": { "type": "string" }, "code": { "type": "string" }, "message": { "type": "string" } }
+      }
+    }
+  },
+  "examples": [{ "type": "about:blank", "title": "Out of stock", "status": 409, "code": "CART_LINE_OUT_OF_STOCK" }]
+}

@@ -1,0 +1,58 @@
+# Runs the store-config module with what it needs, on one machine:  docker compose up --build
+#   store-config  http://localhost:3018   (the API)
+#   postgres      localhost:15441         (its own database; non-default port so it never meets another Postgres)
+#   kafka         localhost:19099         (Redpanda, Kafka API; the module publishes StoreConfigChanged and BrandThemePublished here)
+# Demo data:      docker compose run --rm seed
+services:
+  postgres:
+    image: postgres:17
+    environment: { POSTGRES_USER: storeconfig, POSTGRES_PASSWORD: storeconfig, POSTGRES_DB: storeconfig }
+    ports: ['15441:5432']
+    volumes: [pg-data:/var/lib/postgresql/data]
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U storeconfig']
+      interval: 5s
+      retries: 20
+
+  kafka:
+    image: redpandadata/redpanda:v24.3.1
+    command:
+      - redpanda
+      - start
+      - --smp=1
+      - --memory=512M
+      - --overprovisioned
+      - --node-id=0
+      - --kafka-addr=internal://0.0.0.0:9092,external://0.0.0.0:19099
+      - --advertise-kafka-addr=internal://kafka:9092,external://localhost:19099
+    ports: ['19099:19099']
+    healthcheck:
+      test: ['CMD-SHELL', "rpk cluster health | grep -q 'Healthy:.*true'"]
+      interval: 10s
+      retries: 20
+
+  store-config: &store-config
+    build: .
+    depends_on:
+      postgres: { condition: service_healthy }
+      kafka: { condition: service_healthy }
+    ports: ['3018:3018']
+    environment: &env
+      DATABASE_URL: postgres://storeconfig:storeconfig@postgres:5432/storeconfig
+      KAFKA_BROKERS: kafka:9092
+      AUTH_MODE: off # local use only; see README for jwt
+
+  seed:
+    <<: *store-config
+    profiles: ['seed']
+    ports: []
+    depends_on:
+      postgres: { condition: service_healthy }
+    healthcheck: { disable: true }
+    environment:
+      <<: *env
+      KAFKA_BROKERS: ''
+    command: ['node', 'dist/seed.js']
+
+volumes:
+  pg-data:

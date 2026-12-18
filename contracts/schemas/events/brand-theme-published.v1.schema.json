@@ -1,0 +1,16 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contracts.ecom.local/schemas/events/brand-theme-published.v1.schema.json",
+  "title": "BrandThemePublished v1 (topic ecom.store-config.brand-theme-published.v1)",
+  "description": "A new theme version of a brand was published. Storefronts of that brand revalidate and load it; the previous version stays readable for rollback.",
+  "type": "object",
+  "required": ["brandKey", "version", "publishedAt"],
+  "additionalProperties": false,
+  "properties": {
+    "brandKey": { "type": "string" },
+    "version": { "type": "integer", "minimum": 1 },
+    "previousVersion": { "type": ["integer", "null"] },
+    "publishedAt": { "type": "string", "format": "date-time" }
+  },
+  "examples": [{ "brandKey": "brand-a", "version": 3, "previousVersion": 2, "publishedAt": "2026-12-02T10:00:00Z" }]
+}
