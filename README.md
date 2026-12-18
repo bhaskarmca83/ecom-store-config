@@ -32,14 +32,14 @@ Without Docker, point the integration tests at any throw-away Postgres: `TEST_PG
 
 ## What it does
 
-| Operation | Scope | Notes |
-| --- | --- | --- |
-| `GET /api/v1/store-config/storefronts`, `/storefronts/{storeKey}` | public | `ETag` (the version), `Cache-Control: public, max-age=30`, `304` on `If-None-Match` |
-| `PUT /storefronts/{storeKey}` | `store-config:write` | `If-Match` (`"0"` = must not exist, stale = 412). Saving identical content changes nothing and publishes nothing. Inconsistent content is 422 with `problems` |
-| `GET /themes/{brandKey}` | public | latest published, or `?version=N` for rollback. Copy and menus come back in the `Accept-Language` language (es-MX, es, default) |
-| `GET /theme-drafts/{brandKey}` | `store-config:read` | draft with all languages; `no-store` |
-| `PUT /theme-drafts/{brandKey}` | `store-config:write` | tokens must be valid W3C design tokens (groups, `$value`, aliases that resolve, no cycles) |
-| `POST /theme-drafts/{brandKey}/publish` | `store-config:write` | next version number, old versions stay readable; publishes `BrandThemePublished` |
+| Operation                                                         | Scope                | Notes                                                                                                                                                         |
+| ----------------------------------------------------------------- | -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /api/v1/store-config/storefronts`, `/storefronts/{storeKey}` | public               | `ETag` (the version), `Cache-Control: public, max-age=30`, `304` on `If-None-Match`                                                                           |
+| `PUT /storefronts/{storeKey}`                                     | `store-config:write` | `If-Match` (`"0"` = must not exist, stale = 412). Saving identical content changes nothing and publishes nothing. Inconsistent content is 422 with `problems` |
+| `GET /themes/{brandKey}`                                          | public               | latest published, or `?version=N` for rollback. Copy and menus come back in the `Accept-Language` language (es-MX, es, default)                               |
+| `GET /theme-drafts/{brandKey}`                                    | `store-config:read`  | draft with all languages; `no-store`                                                                                                                          |
+| `PUT /theme-drafts/{brandKey}`                                    | `store-config:write` | tokens must be valid W3C design tokens (groups, `$value`, aliases that resolve, no cycles)                                                                    |
+| `POST /theme-drafts/{brandKey}/publish`                           | `store-config:write` | next version number, old versions stay readable; publishes `BrandThemePublished`                                                                              |
 
 Events (outbox, then Kafka): `StoreConfigChanged` with the sections that changed (`general`, `countries`, `locales`, `price-chain`, `feature-flags`, `providers`, `domains`, `brand`) and `BrandThemePublished`.
 
